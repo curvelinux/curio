@@ -843,16 +843,17 @@ static int print_link_output(struct linkdata *link)
     {"LOWER_UP", IFF_LOWER_UP}, {"DORMANT", IFF_DORMANT},
     {"ECHO", IFF_ECHO}, {NULL,-1}};
 
-  if (link->parent != -1) {
+  if (link->parent > 0) {
     int fd = 0;
     struct ifreq req;
 
     memset(&req, 0, sizeof(req));
-    if_indextoname( link->parent,req.ifr_ifrn.ifrn_name);
-    fd = xsocket(AF_INET, SOCK_DGRAM, 0);
-    if (ioctl(fd, SIOCGIFTXQLEN, &req)) perror("");
-    else link->txqueuelen = req.ifr_ifru.ifru_ivalue;
-    xclose(fd);
+    if (if_indextoname(link->parent, req.ifr_ifrn.ifrn_name)) {
+      fd = xsocket(AF_INET, SOCK_DGRAM, 0);
+      if (!ioctl(fd, SIOCGIFTXQLEN, &req))
+        link->txqueuelen = req.ifr_ifru.ifru_ivalue;
+      xclose(fd);
+    }
   }
 
   if (TT.is_addr && addrinfo.label && fnmatch(addrinfo.label, link->iface, 0))
@@ -865,8 +866,9 @@ static int print_link_output(struct linkdata *link)
   if (link->parent != -1) {
     char iface[IF_NAMESIZE];
 
-    if (!if_indextoname(link->parent, iface)) perror_exit(NULL);
-    sprintf(toybuf,"%s@%s", link->iface, iface);
+    if (link->parent > 0 && if_indextoname(link->parent, iface))
+      sprintf(toybuf, "%s@%s", link->iface, iface);
+    else sprintf(toybuf, "%s@NONE", link->iface);
   }
   if (link->flags & IFF_POINTOPOINT) peer = "peer";
   if (TT.is_addr && TT.singleline && TT.addressfamily)
